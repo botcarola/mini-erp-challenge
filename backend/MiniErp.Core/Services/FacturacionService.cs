@@ -24,9 +24,23 @@ public class FacturacionService
             .FirstOrDefaultAsync(p => p.Id == presupuestoId)
             ?? throw new InvalidOperationException("El presupuesto no existe.");
 
+        if (presupuesto.Estado == EstadoPresupuesto.Facturado)
+            throw new InvalidOperationException("El presupuesto ya fue facturado.");
+
         var vencimiento = presupuesto.Fecha.AddDays(presupuesto.ValidezDias);
         if (DateTime.UtcNow > vencimiento)
             throw new InvalidOperationException("El presupuesto esta vencido y no se puede facturar.");
+       
+        var cantidadPorArticulo = presupuesto.Items
+            .GroupBy(i => i.ArticuloId)
+            .ToDictionary(g => g.Key, g => g.Sum(i => i.Cantidad));
+
+        foreach (var (articuloId, cantidad) in cantidadPorArticulo)
+        {
+            var articulo = await _db.Articulos.FirstAsync(a => a.Id == articuloId);
+            if (articulo.StockActual < cantidad)
+                throw new InvalidOperationException($"Stock insuficiente para el articulo {articulo.Codigo}.");
+        }
 
         foreach (var item in presupuesto.Items)
         {

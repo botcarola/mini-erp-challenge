@@ -17,4 +17,5 @@ dist/
 .vs/
 .vscode/
 .idea/
+.claude/
 *.DphysicalDrive

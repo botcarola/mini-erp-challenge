@@ -24,13 +24,15 @@ public class PresupuestoService
     public Totales CalcularTotales(Presupuesto presupuesto)
     {
         decimal subtotal = 0m;
+        decimal iva = 0m;
         foreach (var item in presupuesto.Items)
         {
             var subtotalLinea = item.Cantidad * item.PrecioUnitario * (1 - item.DescuentoPct / 100m);
+            var ivaLinea = Math.Round(subtotalLinea * item.AlicuotaIva / 100m, 2, MidpointRounding.AwayFromZero);
             subtotal += subtotalLinea;
+            iva += ivaLinea;
         }
 
-        var iva = subtotal * 0.21m;
         var total = subtotal + iva;
 
         return new Totales(subtotal, iva, total);
@@ -40,6 +42,11 @@ public class PresupuestoService
     {
         foreach (var item in items)
         {
+            if (item.Cantidad <= 0)
+                throw new InvalidOperationException("La cantidad debe ser mayor a cero.");
+            if (item.DescuentoPct < 0m || item.DescuentoPct > 100m)
+                throw new InvalidOperationException("El descuento debe estar entre 0 y 100.");
+
             var articulo = await _db.Articulos.FirstOrDefaultAsync(a => a.Id == item.ArticuloId)
                 ?? throw new InvalidOperationException($"El articulo {item.ArticuloId} no existe.");
 
@@ -53,7 +60,7 @@ public class PresupuestoService
             Numero = await _numeracion.ProximoNumeroPresupuestoAsync(),
             Fecha = DateTime.UtcNow,
             ClienteId = clienteId,
-            Estado = EstadoPresupuesto.Borrador,
+            Estado = EstadoPresupuesto.Aprobado,
             ValidezDias = validezDias,
             Items = items
         };
