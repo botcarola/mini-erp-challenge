@@ -39,7 +39,7 @@ public class FacturacionService
         {
             var articulo = await _db.Articulos.FirstAsync(a => a.Id == articuloId);
             if (articulo.StockActual < cantidad)
-                throw new InvalidOperationException($"Stock insuficiente para el articulo {articulo.Codigo}.");
+                throw new InvalidOperationException($"Stock insuficiente para el articulo {articulo.Codigo} ({articulo.Descripcion}).");
         }
 
         foreach (var item in presupuesto.Items)

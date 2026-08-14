@@ -2,26 +2,21 @@ import { Link } from 'react-router-dom'
 import { usePresupuestos } from '@/features/presupuestos/application/usePresupuestos'
 import { useFacturarPresupuesto } from '@/features/presupuestos/application/useFacturarPresupuesto'
 import { EstadoBadge } from '@/features/presupuestos/presentation/components/EstadoBadge'
+import { FacturarErrorModal } from '@/features/presupuestos/presentation/components/FacturarErrorModal'
+import { ErrorState } from '@/shared/presentation/ErrorState'
+import { LoadingState } from '@/shared/presentation/LoadingState'
 import { formatFecha, formatMoney } from '@/shared/utils/format'
 
 export function PresupuestosListPage() {
   const { presupuestos, loading, error, recargar } = usePresupuestos()
-  const { facturandoId, error: errorFacturar, facturar, limpiarError } = useFacturarPresupuesto(recargar)
+  const { facturandoId, errorFacturacion, cerrarError, facturar } = useFacturarPresupuesto(recargar)
 
   if (loading) {
-    return (
-      <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-500">
-        Cargando presupuestos…
-      </div>
-    )
+    return <LoadingState mensaje="Cargando presupuestos…" />
   }
 
   if (error) {
-    return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-        No se pudieron cargar los presupuestos: {error}
-      </div>
-    )
+    return <ErrorState titulo="No pudimos cargar los presupuestos" descripcion={error} onReintentar={recargar} />
   }
 
   if (presupuestos.length === 0) {
@@ -37,16 +32,7 @@ export function PresupuestosListPage() {
   }
 
   return (
-    <div className="space-y-3">
-      {errorFacturar && (
-        <div className="flex items-center justify-between rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <span>{errorFacturar}</span>
-          <button type="button" onClick={limpiarError} className="text-red-400 hover:text-red-600" aria-label="Cerrar">
-            ✕
-          </button>
-        </div>
-      )}
-
+    <>
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -73,7 +59,7 @@ export function PresupuestosListPage() {
                   {presupuesto.estado === 'Aprobado' && (
                     <button
                       type="button"
-                      onClick={() => facturar(presupuesto.id)}
+                      onClick={() => facturar(presupuesto)}
                       disabled={facturandoId === presupuesto.id}
                       className="rounded-md border border-brand-600 px-3 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -86,6 +72,14 @@ export function PresupuestosListPage() {
           </tbody>
         </table>
       </div>
-    </div>
+
+      {errorFacturacion && (
+        <FacturarErrorModal
+          presupuestoNumero={errorFacturacion.presupuestoNumero}
+          mensaje={errorFacturacion.mensaje}
+          onClose={cerrarError}
+        />
+      )}
+    </>
   )
 }

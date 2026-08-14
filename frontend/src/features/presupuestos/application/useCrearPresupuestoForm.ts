@@ -3,6 +3,8 @@ import { presupuestosApi } from '@/features/presupuestos/infrastructure/presupue
 import { calcularTotales } from '@/features/presupuestos/domain/calcularTotales'
 import type { Presupuesto } from '@/features/presupuestos/domain/types'
 import type { Articulo } from '@/shared/domain/types'
+import { useToast } from '@/shared/presentation/ToastProvider'
+import { mensajeDeError } from '@/shared/utils/errors'
 
 export interface LineaBorrador {
   articuloId: number
@@ -23,11 +25,11 @@ const VALIDEZ_DIAS_DEFAULT = 15
  * La pagina/los componentes solo llaman estas funciones y renderizan el resultado.
  */
 export function useCrearPresupuestoForm() {
+  const { mostrarToast } = useToast()
   const [clienteId, setClienteId] = useState<number | null>(null)
   const [validezDias, setValidezDias] = useState(VALIDEZ_DIAS_DEFAULT)
   const [lineas, setLineas] = useState<LineaBorrador[]>([])
   const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   const agregarArticulo = useCallback((articulo: Articulo) => {
     setLineas((actuales) => {
@@ -64,14 +66,14 @@ export function useCrearPresupuestoForm() {
 
   const totales = useMemo(() => calcularTotales(lineas), [lineas])
 
+  const validezValida = validezDias > 0
   const lineasValidas = lineas.every((l) => l.cantidad > 0 && l.descuentoPct >= 0 && l.descuentoPct <= 100)
-  const puedeGuardar = clienteId !== null && lineas.length > 0 && lineasValidas
+  const puedeGuardar = clienteId !== null && lineas.length > 0 && lineasValidas && validezValida
 
   const guardar = useCallback(async (): Promise<Presupuesto> => {
     if (clienteId === null) throw new Error('Elegí un cliente.')
 
     setGuardando(true)
-    setError(null)
 
     try {
       return await presupuestosApi.crear({
@@ -84,19 +86,19 @@ export function useCrearPresupuestoForm() {
         })),
       })
     } catch (err) {
-      const mensaje = err instanceof Error ? err.message : 'No se pudo crear el presupuesto.'
-      setError(mensaje)
+      mostrarToast(mensajeDeError(err, 'No se pudo crear el presupuesto.'), 'error')
       throw err
     } finally {
       setGuardando(false)
     }
-  }, [clienteId, validezDias, lineas])
+  }, [clienteId, validezDias, lineas, mostrarToast])
 
   return {
     clienteId,
     setClienteId,
     validezDias,
     setValidezDias,
+    validezValida,
     lineas,
     agregarArticulo,
     actualizarLinea,
@@ -104,7 +106,6 @@ export function useCrearPresupuestoForm() {
     totales,
     puedeGuardar,
     guardando,
-    error,
     guardar,
   }
 }

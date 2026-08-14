@@ -2,12 +2,20 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCrearPresupuestoForm } from '@/features/presupuestos/application/useCrearPresupuestoForm'
 import { presupuestosApi } from '@/features/presupuestos/infrastructure/presupuestosApi'
+import { useToast } from '@/shared/presentation/ToastProvider'
+import { ApiError } from '@/shared/infrastructure/httpClient'
 import type { Presupuesto } from '@/features/presupuestos/domain/types'
 import type { Articulo } from '@/shared/domain/types'
 
 vi.mock('@/features/presupuestos/infrastructure/presupuestosApi', () => ({
   presupuestosApi: { crear: vi.fn() },
 }))
+
+vi.mock('@/shared/presentation/ToastProvider', () => ({
+  useToast: vi.fn(),
+}))
+
+const mostrarToast = vi.fn()
 
 const ART_001: Articulo = {
   id: 1,
@@ -30,6 +38,7 @@ const ART_004: Articulo = {
 describe('useCrearPresupuestoForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(useToast).mockReturnValue({ mostrarToast })
   })
 
   it('agrega un articulo nuevo con cantidad 1 y snapshot de precio/alicuota', () => {
@@ -110,6 +119,18 @@ describe('useCrearPresupuestoForm', () => {
     expect(result.current.puedeGuardar).toBe(false)
   })
 
+  it('puedeGuardar es false si la validez en dias no es mayor a 0', () => {
+    const { result } = renderHook(() => useCrearPresupuestoForm())
+
+    act(() => result.current.setClienteId(1))
+    act(() => result.current.agregarArticulo(ART_001))
+    expect(result.current.puedeGuardar).toBe(true)
+
+    act(() => result.current.setValidezDias(0))
+    expect(result.current.validezValida).toBe(false)
+    expect(result.current.puedeGuardar).toBe(false)
+  })
+
   it('guardar() rechaza sin llamar a la API si no hay cliente elegido', async () => {
     const { result } = renderHook(() => useCrearPresupuestoForm())
     act(() => result.current.agregarArticulo(ART_001))
@@ -153,11 +174,11 @@ describe('useCrearPresupuestoForm', () => {
       items: [{ articuloId: ART_001.id, cantidad: 2, descuentoPct: 5 }],
     })
     expect(creado).toBe(presupuestoCreado)
-    expect(result.current.error).toBeNull()
+    expect(mostrarToast).not.toHaveBeenCalled()
   })
 
-  it('guardar() expone el mensaje de error del backend si la API rechaza la creacion', async () => {
-    vi.mocked(presupuestosApi.crear).mockRejectedValue(new Error('La cantidad debe ser mayor a cero.'))
+  it('guardar() muestra el mensaje de error del backend como notificación si la API rechaza la creacion', async () => {
+    vi.mocked(presupuestosApi.crear).mockRejectedValue(new ApiError('La cantidad debe ser mayor a cero.', 400))
 
     const { result } = renderHook(() => useCrearPresupuestoForm())
     act(() => result.current.setClienteId(1))
@@ -167,6 +188,6 @@ describe('useCrearPresupuestoForm', () => {
       await expect(result.current.guardar()).rejects.toThrow('La cantidad debe ser mayor a cero.')
     })
 
-    expect(result.current.error).toBe('La cantidad debe ser mayor a cero.')
+    expect(mostrarToast).toHaveBeenCalledWith('La cantidad debe ser mayor a cero.', 'error')
   })
 })

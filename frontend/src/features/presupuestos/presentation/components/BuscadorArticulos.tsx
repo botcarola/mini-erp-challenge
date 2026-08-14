@@ -10,7 +10,7 @@ interface BuscadorArticulosProps {
 export function BuscadorArticulos({ onSeleccionar }: BuscadorArticulosProps) {
   const [query, setQuery] = useState('')
   const [abierto, setAbierto] = useState(false)
-  const { resultados, loading } = useArticulosSearch(query)
+  const { resultados, loading, error, reintentar } = useArticulosSearch(query)
 
   function seleccionar(articulo: Articulo) {
     onSeleccionar(articulo)
@@ -36,10 +36,24 @@ export function BuscadorArticulos({ onSeleccionar }: BuscadorArticulosProps) {
       {abierto && query.trim() !== '' && (
         <div className="absolute z-10 mt-1 max-h-64 w-full overflow-auto rounded-md border border-slate-200 bg-white shadow-lg">
           {loading && <div className="px-3 py-2 text-sm text-slate-400">Buscando…</div>}
-          {!loading && resultados.length === 0 && (
+          {!loading && error && (
+            <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span className="text-slate-500">{error}</span>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={reintentar}
+                className="shrink-0 font-medium text-brand-700 hover:underline"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+          {!loading && !error && resultados.length === 0 && (
             <div className="px-3 py-2 text-sm text-slate-400">Sin resultados.</div>
           )}
           {!loading &&
+            !error &&
             resultados.map((articulo) => (
               <button
                 key={articulo.id}

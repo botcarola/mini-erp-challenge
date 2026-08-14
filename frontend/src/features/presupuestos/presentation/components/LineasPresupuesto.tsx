@@ -22,7 +22,9 @@ export function LineasPresupuesto({ lineas, onActualizar, onQuitar }: LineasPres
         <tr>
           <th className="py-2">Artículo</th>
           <th className="py-2 text-right">Precio unit.</th>
-          <th className="py-2 text-right">Cantidad</th>
+          <th className="py-2 text-right">
+            Cantidad <span className="text-red-600">*</span>
+          </th>
           <th className="py-2 text-right">Desc. %</th>
           <th className="py-2 text-right">IVA</th>
           <th className="py-2 text-right">Subtotal línea</th>
@@ -36,36 +38,42 @@ export function LineasPresupuesto({ lineas, onActualizar, onQuitar }: LineasPres
           const descuentoInvalido = linea.descuentoPct < 0 || linea.descuentoPct > 100
 
           return (
-            <tr key={linea.articuloId}>
+            <tr key={linea.articuloId} className="align-top">
               <td className="py-2">
                 <div className="font-medium text-slate-800">{linea.codigo}</div>
                 <div className="text-slate-500">{linea.descripcion}</div>
               </td>
               <td className="py-2 text-right text-slate-600">{formatMoney(linea.precioUnitario)}</td>
-              <td className="py-2 text-right">
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={linea.cantidad}
-                  onChange={(e) => onActualizar(linea.articuloId, { cantidad: Number(e.target.value) })}
-                  className={`w-20 rounded-md border px-2 py-1 text-right focus:outline-none focus:ring-1 focus:ring-brand-500 ${
-                    cantidadInvalida ? 'border-red-400' : 'border-slate-300'
-                  }`}
-                />
+              <td className="py-2 text-right align-top">
+                <div className="flex flex-col items-end gap-0.5">
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={linea.cantidad}
+                    onChange={(e) => onActualizar(linea.articuloId, { cantidad: Number(e.target.value) })}
+                    className={`w-20 rounded-md border px-2 py-1 text-right focus:outline-none focus:ring-1 focus:ring-brand-500 ${
+                      cantidadInvalida ? 'border-red-400' : 'border-slate-300'
+                    }`}
+                  />
+                  {cantidadInvalida && <span className="text-xs text-red-600">Mayor a 0</span>}
+                </div>
               </td>
-              <td className="py-2 text-right">
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={0.5}
-                  value={linea.descuentoPct}
-                  onChange={(e) => onActualizar(linea.articuloId, { descuentoPct: Number(e.target.value) })}
-                  className={`w-20 rounded-md border px-2 py-1 text-right focus:outline-none focus:ring-1 focus:ring-brand-500 ${
-                    descuentoInvalido ? 'border-red-400' : 'border-slate-300'
-                  }`}
-                />
+              <td className="py-2 text-right align-top">
+                <div className="flex flex-col items-end gap-0.5">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    value={linea.descuentoPct}
+                    onChange={(e) => onActualizar(linea.articuloId, { descuentoPct: Number(e.target.value) })}
+                    className={`w-20 rounded-md border px-2 py-1 text-right focus:outline-none focus:ring-1 focus:ring-brand-500 ${
+                      descuentoInvalido ? 'border-red-400' : 'border-slate-300'
+                    }`}
+                  />
+                  {descuentoInvalido && <span className="text-xs text-red-600">Entre 0 y 100</span>}
+                </div>
               </td>
               <td className="py-2 text-right text-slate-600">{linea.alicuotaIva}%</td>
               <td className="py-2 text-right font-medium text-slate-800">{formatMoney(subtotalLinea)}</td>

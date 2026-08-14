@@ -9,7 +9,7 @@
 ### 1. IVA calculado con alícuota fija del 21%, ignorando la de cada artículo
 
 - **Qué pasaba:** `PresupuestoService.CalcularTotales` hacía `iva = subtotal * 0.21m` sobre el
-  subtotal total del presupuesto. Con artículos al 10,5% (papelería) el IVA quedaba mal.
+  subtotal total del presupuesto. Con artículos al 10,5% el IVA quedaba mal.
   Test que lo delataba: `CalcularTotalesTests.CalcularTotales_ConAlicuotasMixtas_CalculaIvaPorLinea`
   (esperaba IVA 231, daba 252).
 - **Por qué pasaba:** el cálculo no usaba `item.AlicuotaIva` (el snapshot de la alícuota real

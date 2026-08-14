@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { presupuestosApi } from '@/features/presupuestos/infrastructure/presupuestosApi'
+import { mensajeDeError } from '@/shared/utils/errors'
 import type { Presupuesto } from '@/features/presupuestos/domain/types'
 
 interface UsePresupuestosResult {
@@ -29,7 +30,8 @@ export function usePresupuestos(): UsePresupuestosResult {
         if (!cancelado) setPresupuestos(data)
       })
       .catch((err: unknown) => {
-        if (!cancelado) setError(err instanceof Error ? err.message : 'Error al cargar los presupuestos.')
+        console.error('Error al cargar los presupuestos:', err)
+        if (!cancelado) setError(mensajeDeError(err, 'No pudimos cargar los presupuestos.'))
       })
       .finally(() => {
         if (!cancelado) setLoading(false)

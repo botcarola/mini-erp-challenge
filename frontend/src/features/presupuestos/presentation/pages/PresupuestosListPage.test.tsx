@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PresupuestosListPage } from '@/features/presupuestos/presentation/pages/PresupuestosListPage'
@@ -37,9 +38,9 @@ describe('PresupuestosListPage', () => {
   beforeEach(() => {
     vi.mocked(useFacturarPresupuesto).mockReturnValue({
       facturandoId: null,
-      error: null,
+      errorFacturacion: null,
+      cerrarError: vi.fn(),
       facturar: vi.fn(),
-      limpiarError: vi.fn(),
     })
   })
 
@@ -51,17 +52,23 @@ describe('PresupuestosListPage', () => {
     expect(screen.getByText(/cargando presupuestos/i)).toBeInTheDocument()
   })
 
-  it('muestra el error si fallo la carga', () => {
+  it('muestra un estado de error humano (sin tecnicismos) con boton de reintentar', async () => {
+    const recargar = vi.fn()
     vi.mocked(usePresupuestos).mockReturnValue({
       presupuestos: [],
       loading: false,
-      error: 'Failed to fetch',
-      recargar: vi.fn(),
+      error: 'No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.',
+      recargar,
     })
 
     renderPage()
 
-    expect(screen.getByText(/no se pudieron cargar los presupuestos/i)).toBeInTheDocument()
+    expect(screen.getByText(/no pudimos cargar los presupuestos/i)).toBeInTheDocument()
+    expect(screen.getByText(/revisá tu conexión/i)).toBeInTheDocument()
+    expect(screen.queryByText(/failed to fetch/i)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /reintentar/i }))
+    expect(recargar).toHaveBeenCalledTimes(1)
   })
 
   it('muestra un estado vacio con link para crear el primero', () => {
@@ -86,5 +93,49 @@ describe('PresupuestosListPage', () => {
     expect(screen.getByText('#5')).toBeInTheDocument()
     expect(screen.getByText('#6')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^facturar$/i })).toHaveLength(1)
+  })
+
+  it('llama a facturar con el presupuesto completo al hacer click en Facturar', async () => {
+    const facturar = vi.fn()
+    vi.mocked(useFacturarPresupuesto).mockReturnValue({
+      facturandoId: null,
+      errorFacturacion: null,
+      cerrarError: vi.fn(),
+      facturar,
+    })
+    vi.mocked(usePresupuestos).mockReturnValue({
+      presupuestos: [PRESUPUESTO_APROBADO],
+      loading: false,
+      error: null,
+      recargar: vi.fn(),
+    })
+
+    renderPage()
+    await userEvent.click(screen.getByRole('button', { name: /^facturar$/i }))
+
+    expect(facturar).toHaveBeenCalledWith(PRESUPUESTO_APROBADO)
+  })
+
+  it('muestra el modal de error cuando useFacturarPresupuesto expone un errorFacturacion', () => {
+    vi.mocked(useFacturarPresupuesto).mockReturnValue({
+      facturandoId: null,
+      errorFacturacion: {
+        presupuestoNumero: 12,
+        mensaje: 'Stock insuficiente para el articulo ART-006 (Auriculares).',
+      },
+      cerrarError: vi.fn(),
+      facturar: vi.fn(),
+    })
+    vi.mocked(usePresupuestos).mockReturnValue({
+      presupuestos: [PRESUPUESTO_APROBADO],
+      loading: false,
+      error: null,
+      recargar: vi.fn(),
+    })
+
+    renderPage()
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('No se puede facturar el presupuesto #12')
+    expect(screen.getByRole('dialog')).toHaveTextContent('ART-006')
   })
 })
