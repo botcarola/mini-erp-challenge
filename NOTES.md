@@ -1,10 +1,6 @@
 # NOTES
 
-> Completá este archivo a medida que avanzás. Es parte de la entrega.
-
 ## Bugs encontrados (backend)
-
-<!-- Por cada bug: qué pasaba, por qué pasaba, cómo lo arreglaste. -->
 
 ### 1. IVA calculado con alícuota fija del 21%, ignorando la de cada artículo
 
@@ -84,21 +80,92 @@
 
 ## Decisiones del cliente React
 
-<!--
-Estructura del proyecto, librerías que usaste y por qué, y cómo resolvés los
-totales en vivo (subtotal, IVA, total) para que coincidan con el backend.
--->
+**Estructura:** Vite + React 19 + TypeScript, organizado por capas dentro de cada feature
+(`domain` / `infrastructure` / `application` / `presentation`), no por tipo de archivo:
+
+```
+src/
+  app/            # shell (sidebar+topbar), router, ToastProvider
+  features/
+    presupuestos/ # domain (tipos, calcularTotales), infrastructure (API),
+                   # application (hooks), presentation (pages/components)
+    facturas/      # solo domain + infrastructure (sin lógica propia)
+  shared/          # clientes/artículos (datos de referencia de solo lectura),
+                    # httpClient, ErrorState/LoadingState/Modal, utils
+```
+
+`clientes` y `artículos` quedaron en `shared` en vez de ser features propios: son de solo
+lectura, sin reglas de negocio ni pantalla dedicada. Los componentes (`presentation`) solo
+renderizan; toda la lógica con estado vive en custom hooks (`application`).
+
+**Librerías:** además de React Router y Tailwind (elegidos con el usuario), no sumé nada
+más — nada de Redux/Zustand/React Query. El estado es local (`useState`) o hooks propios;
+no hizo falta estado global salvo el `ToastProvider` (Context) para las notificaciones.
+
+**Totales en vivo:** `calcularTotales()` (`features/presupuestos/domain/calcularTotales.ts`)
+es un espejo línea por línea de `PresupuestoService.CalcularTotales` del backend: por cada
+línea, `subtotal = cantidad × precioUnitario × (1 − descuento%)` y
+`iva = round(subtotal × alícuota%, 2)`, y recién ahí se suman — nunca un IVA global sobre el
+subtotal total (ese fue el bug #1 del backend). Es una función pura sin dependencias de
+React, así que el editor de alta y el backend calculan exactamente lo mismo; lo verifiqué a
+mano contra el ejemplo del README (39.500 / 7.822,50 / 47.322,50) y con tests. El backend
+sigue siendo la fuente de verdad — esto es solo la vista previa antes de guardar.
 
 ## Qué hice y qué dejé afuera
 
-<!-- Qué completaste, qué priorizaste y por qué, qué quedó pendiente. -->
+**Hecho (Parte A + B completas):** los 6 bugs del backend, y las 3 pantallas mínimas
+(grilla, alta con totales en vivo, facturar con error).
+
+**De la Parte C, prioricé el punto 6** (tests propios + validaciones y manejo de errores en
+el front) **por sobre el 4** (duplicar presupuesto) **y el 5** (reporte top N artículos).
+
+**Por qué:** ante la duda de qué hacer con el tiempo que quedaba, elegí consolidar lo que ya
+funciona antes de sumar funcionalidad nueva. Un formulario que valida bien, que explica con
+claridad por qué falló una operación (sin códigos HTTP ni "Failed to fetch"), y que tiene
+tests sobre la lógica de negocio más sensible (el cálculo de IVA, el más fácil de romper sin
+darse cuenta), aporta más valor concreto hoy que una feature nueva sobre una base sin
+cubrir. Duplicar presupuesto y el reporte son funcionalidad genuinamente evolutiva: se
+pueden sumar después sin tocar lo ya construido, mientras que UX confusa o lógica sin test
+son deuda que se nota inmediatamente en el uso real.
+
+**Quedó afuera:** el endpoint y la UI de "duplicar presupuesto" (punto 4) y el reporte de
+top N artículos facturados por rango de fechas (punto 5).
 
 ## Cómo usé IA
 
-<!--
-Para qué partes la usaste, qué le pediste, qué aceptaste y qué descartaste,
-y dónde se equivocó o te llevó por mal camino.
--->
+Usé Claude Code durante todo el desarrollo, con distinto nivel de involucramiento según la etapa:
+
+- **Bugs del backend:** primero leí y analicé el código por mi cuenta para entender qué
+  estaba mal. Recién después usé el agente para aplicar los fixes, pidiéndole explícitamente
+  que no modificara ningún test y que se cumplieran las reglas de negocio. Validé cada
+  archivo modificado revisando la lógica implementada, y probé los cambios por mi cuenta con
+  Postman antes de dar los bugs por resueltos.
+- **Frontend (scaffold inicial):** una vez confirmado que los fixes del backend funcionaban,
+  usé el agente para construir el cliente React rápido. Fui específica con la dirección de la
+  interfaz: al ser un ERP, pedí que la UX/UI se pareciera a las aplicaciones web de Dynamics
+  365 — es el comportamiento que conozco de los entornos enterprise con los que trabajo.
+- **Tests:** una vez cumplidos los requisitos mínimos de vistas e interacciones del
+  desafío, le pedí al agente que incorporara tests, y los revisé.
+- **Manejo de errores:** después refactoricé los mensajes de error del frontend, porque la
+  primera versión no ofrecía una experiencia amigable para el usuario final.
 
 ## Qué haría con más tiempo / qué falta para producción
 
+- **Duplicar presupuesto y reporte** (Parte C, puntos 4 y 5): clonar un presupuesto con
+  número nuevo, fecha de hoy y precios refrescados; y el reporte de top N artículos
+  facturados por rango de fechas.
+- **Concurrencia:** `NumeracionService.ProximoNumeroPresupuestoAsync` calcula `MAX(Numero)+1`
+  sin transacción ni lock — dos creaciones simultáneas podrían leer el mismo MAX. Mínimo, un
+  índice `UNIQUE` en `Numero` como red de seguridad; idealmente, una transacción con el
+  aislamiento correcto o un generador de secuencia dedicado.
+- **Autenticación en el frontend** (login, sesión, rutas protegidas) y **una capa de
+  seguridad en el backend** (autenticación + autorización por rol, rate limiting): hoy
+  cualquiera que sepa la URL puede pegarle a cualquier endpoint sin credenciales, en el caso de estar en
+  una red interna tampoco reemplazaría esto.
+- **Paginado, frontend y backend:** `GET /api/presupuestos` trae todo sin límite ni filtros
+  de fecha/cliente/estado; `GET /api/articulos?busqueda=` tampoco pagina. Con datos reales
+  esto degrada rápido.
+- **Accesibilidad:** el modal de error de facturación tiene `role="dialog"`/`aria-modal`,
+  pero no hace focus-trap ni devuelve el foco al elemento que lo abrió al cerrarse.
+- **Mobile/responsive:** la interfaz se probó en viewports de escritorio; no se validó en
+  pantallas chicas (el sidebar fijo y las tablas anchas probablemente rompen en mobile).
